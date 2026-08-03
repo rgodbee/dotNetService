@@ -1,0 +1,23 @@
+meta {
+  name: Convert Invalid Unit
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/temperature/convert
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "value": 100,
+    "fromUnit": "Kelvin",
+    "toUnit": "Celsius"
+  }
+}
+
+assert {
+  res.status: eq 400
+}

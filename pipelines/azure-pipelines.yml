@@ -1,0 +1,81 @@
+trigger:
+  branches:
+    include:
+      - main
+
+pool:
+  vmImage: 'windows-latest'
+
+variables:
+  buildConfiguration: 'Release'
+  solution: 'DotNetService.sln'
+
+stages:
+  - stage: Build
+    displayName: 'Build'
+    jobs:
+      - job: Build
+        steps:
+          - task: UseDotNet@2
+            displayName: 'Use .NET 8 SDK'
+            inputs:
+              packageType: 'sdk'
+              version: '8.0.x'
+          - script: dotnet restore $(solution)
+            displayName: 'dotnet restore'
+          - script: dotnet build $(solution) --configuration $(buildConfiguration) --no-restore
+            displayName: 'dotnet build'
+
+  - stage: UnitTest
+    displayName: 'Unit Tests'
+    dependsOn: Build
+    jobs:
+      - job: UnitTest
+        steps:
+          - task: UseDotNet@2
+            displayName: 'Use .NET 8 SDK'
+            inputs:
+              packageType: 'sdk'
+              version: '8.0.x'
+          - script: dotnet test tests/TemperatureService.UnitTests/TemperatureService.UnitTests.csproj --configuration $(buildConfiguration) --logger trx --results-directory $(Agent.TempDirectory)/TestResults
+            displayName: 'dotnet test'
+          - task: PublishTestResults@2
+            displayName: 'Publish unit test results'
+            condition: succeededOrFailed()
+            inputs:
+              testResultsFormat: 'VSTest'
+              testResultsFiles: '**/*.trx'
+              searchFolder: '$(Agent.TempDirectory)/TestResults'
+
+  - stage: IntegrationTest
+    displayName: 'Integration Tests'
+    dependsOn: UnitTest
+    jobs:
+      - job: IntegrationTest
+        steps:
+          - task: UseDotNet@2
+            displayName: 'Use .NET 8 SDK'
+            inputs:
+              packageType: 'sdk'
+              version: '8.0.x'
+          - task: PowerShell@2
+            displayName: 'Run integration tests'
+            inputs:
+              filePath: 'tests/TemperatureService.IntegrationTests/Invoke-IntegrationTests.ps1'
+              pwsh: true
+
+  - stage: Publish
+    displayName: 'Publish Artifact'
+    dependsOn: IntegrationTest
+    jobs:
+      - job: Publish
+        steps:
+          - task: UseDotNet@2
+            displayName: 'Use .NET 8 SDK'
+            inputs:
+              packageType: 'sdk'
+              version: '8.0.x'
+          - script: dotnet publish src/TemperatureService/TemperatureService.csproj --configuration $(buildConfiguration) --output $(Build.ArtifactStagingDirectory)
+            displayName: 'dotnet publish'
+          - publish: $(Build.ArtifactStagingDirectory)
+            artifact: TemperatureService

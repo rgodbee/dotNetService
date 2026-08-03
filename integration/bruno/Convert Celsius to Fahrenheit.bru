@@ -1,0 +1,24 @@
+meta {
+  name: Convert Celsius to Fahrenheit
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/temperature/convert
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "value": 100,
+    "fromUnit": "Celsius",
+    "toUnit": "Fahrenheit"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.convertedValue: eq 212
+}
